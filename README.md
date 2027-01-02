@@ -16,7 +16,9 @@
 pip install -r requirements.txt
 python -m pytest
 python benchmark.py   # A* only, writes results.csv
-python experiment.py > experiment_results.csv   # all 16 combinations
+python experiment.py > experiment_results.csv   # all 24 combinations
+python lines.py       # slopes and shifts of the line, writes lines_results.csv
+python backtrack.py   # k backward moves, writes backtrack_results.csv
 ```
 
 ## First results: A* only (30 seeded maps per row, 31 to 127 cells per side)
@@ -55,6 +57,41 @@ BFS work with fallback, compared with normal BFS (below 1 is better):
 - A* gains little: it expands at least as many cells as normal A* on every map type.
 - The brute-force check uses 5x5 maps and shares the movement rules with the algorithms.
   Path-count tests check the Motzkin, Catalan and ballot rules independently.
+
+## Third experiment: changing the constraint line
+
+BFS with right and up moves, on cells with `y <= m*x + w`, falling back to normal BFS.
+
+- **Equation manipulation (w):** shifts the line upward.
+- **Vector manipulation (m):** rotates the line's direction vector (1, m) about the start.
+
+`m = 1, w = 0` is the Catalan rule. Each map type uses 60 maps, run on two sets of seeds.
+
+Shortest paths found among solvable maps / work compared with normal BFS, on 25% walls:
+
+| Setting | Seeds 0-19 (36 solvable) | Seeds 100-119 (47 solvable) |
+|---|---|---|
+| m=1, w=0 | 12 / 0.95 | 15 / 0.89 |
+| Rotate only, m=2 | 23 / 0.85 | 28 / 0.78 |
+| Shift only, w=2 | 22 / 0.90 | 35 / 0.66 |
+| Both, m=2, w=2 | 30 / 0.79 | 40 / 0.66 |
+| Shift only, w=4 | 27 / 0.83 | 39 / 0.59 |
+| Both, m=2, w=4 | 31 / 0.79 | 44 / 0.58 |
+
+- **25% walls:** combining the two found more paths than either alone, for the same work or less.
+- **10% walls:** `w = 2` alone found all 58 paths in both sets; rotating as well only added work.
+
+## Fourth experiment: backward moves
+
+Right/up paths under `y <= x`, allowing at most k left or down moves (`backtrack.py`).
+
+| Map | k = 0 | k = 2 or more |
+|---|---|---|
+| 10% walls (58 solvable) | 48 | 48 |
+| 25% walls (36 solvable) | 12 | 13 |
+| Maze (60 solvable) | 0 | 0 |
+
+Backward moves added work and found almost nothing new: the diagonal line is the tighter limit.
 
 ## Limitations
 
