@@ -2,6 +2,7 @@ from math import isclose
 
 import pytest
 
+from experiment import problem
 from maps import MAPS
 from search import KINDS, astar, hybrid
 
@@ -28,7 +29,31 @@ def test_open_map_needs_no_fallback(kind):
     assert all(y <= x for x, y in path)
 
 
+@pytest.mark.parametrize("kind", KINDS)
+def test_path_moves_one_open_cell_at_a_time(kind):
+    for name in MAPS:
+        for seed in range(40):
+            grid = MAPS[name](15, seed)
+            path = hybrid(grid, kind)[1]
+            assert not any(grid[y][x] for x, y in path)
+            assert all(max(abs(a - x), abs(b - y)) == 1
+                       for (x, y), (a, b) in zip(path, path[1:]))
+
+
 def test_no_path():
-    grid = [[False, True], [True, False]]
-    cost, path, _, _ = hybrid(grid, "dyck")
+    grid = [[False] * 3, [True] * 3, [False] * 3]
+    cost, path, _, _ = hybrid(grid, "motzkin")
     assert cost == float("inf") and path == []
+
+
+def test_motzkin_rule_counts_motzkin_numbers():
+    def count(state, neighbours, goal):
+        if state[:2] == (goal, goal):
+            return 1
+        return sum(count(t, neighbours, goal) for t in neighbours(state))
+
+    found = []
+    for n in range(1, 8):
+        start, neighbours, _ = problem(MAPS["open"](n, 0), "motzkin")
+        found.append(count(start, neighbours, n - 1))
+    assert found == [1, 1, 2, 4, 9, 21, 51]

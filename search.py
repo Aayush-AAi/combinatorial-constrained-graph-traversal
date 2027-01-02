@@ -1,4 +1,4 @@
-"""A* on grid maps, with optional Dyck / Schroder path restrictions.
+"""A* on grid maps, with optional Motzkin / Schroder path restrictions.
 
 A grid is a list of rows; grid[y][x] is True for a wall.
 Start is (0, 0) and the goal is (n-1, n-1).
@@ -13,20 +13,18 @@ DIAGONALS = [(1, 1, ROOT2), (1, -1, ROOT2), (-1, 1, ROOT2), (-1, -1, ROOT2)]
 EIGHT_WAY = FOUR_WAY + DIAGONALS
 
 
-def manhattan(x, y, goal):
-    return abs(goal - x) + abs(goal - y)
-
-
 def octile(x, y, goal):
     dx, dy = abs(goal - x), abs(goal - y)
     return max(dx, dy) + (ROOT2 - 1) * min(dx, dy)
 
 
 # name -> (normal moves, restricted moves, heuristic)
-# Dyck: right/up, never above the diagonal. Schroder: Dyck plus diagonal steps.
+DIAGONAL = [(1, 1, ROOT2)]
+# Motzkin up / down / flat steps drawn as two right, two up, or one diagonal.
+# Schroder: single right, up or diagonal steps. Both stay on or below the diagonal.
 KINDS = {
-    "dyck": (FOUR_WAY, RIGHT_UP, manhattan),
-    "schroder": (EIGHT_WAY, RIGHT_UP + [(1, 1, ROOT2)], octile),
+    "motzkin": (EIGHT_WAY, [(2, 0, 2), (0, 2, 2)] + DIAGONAL, octile),
+    "schroder": (EIGHT_WAY, RIGHT_UP + DIAGONAL, octile),
 }
 
 
@@ -49,11 +47,17 @@ def astar(grid, moves, h, below_diagonal=False):
             path = []
             while cell is not None:
                 path.append(cell)
-                cell = parent[cell]
+                before = parent[cell]
+                if before and 2 in (cell[0] - before[0], cell[1] - before[1]):
+                    path.append(((cell[0] + before[0]) // 2, (cell[1] + before[1]) // 2))
+                cell = before
             return best[(x, y)], path[::-1], len(closed)
         for dx, dy, step in moves:
             a, b = x + dx, y + dy
             if not (0 <= a < n and 0 <= b < n) or grid[b][a]:
+                continue
+            # a two-cell step also needs the cell it passes through to be open
+            if 2 in (dx, dy) and grid[y + dy // 2][x + dx // 2]:
                 continue
             if below_diagonal and b > a:
                 continue

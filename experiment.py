@@ -1,9 +1,10 @@
 """Every algorithm x every path structure. Every move costs 1, so BFS is valid.
 
 Structures (all stay on or below the diagonal, y <= x):
-  catalan / dyck : right and up (Catalan numbers count Dyck paths: same rule)
-  schroder       : right, up, diagonal
-  narayana       : Dyck with at most (n-1)//2 peaks (a right move then an up move)
+  catalan  : right and up (Dyck paths)
+  motzkin  : right-right, up-up, diagonal (the two halves of a pair are separate moves)
+  schroder : right, up, diagonal
+  narayana : catalan with at most (n-1)//2 peaks (a right move then an up move)
 """
 from collections import deque
 from heapq import heappush, heappop
@@ -15,7 +16,8 @@ from maps import MAPS
 R, U, D = (1, 0), (0, 1), (1, 1)
 FOUR = [R, U, (-1, 0), (0, -1)]
 EIGHT = FOUR + [D, (1, -1), (-1, 1), (-1, -1)]
-STRUCTURES = ["catalan", "dyck", "schroder", "narayana"]
+STRUCTURES = ["catalan", "motzkin", "schroder", "narayana"]
+WITH_DIAGONALS = ("motzkin", "schroder")  # compared with the 8-way search
 
 
 def problem(grid, structure):
@@ -23,23 +25,28 @@ def problem(grid, structure):
     n = len(grid)
     goal = n - 1
     limit = goal // 2
-    moves = {None: FOUR, "eight": EIGHT, "schroder": [R, U, D]}.get(structure, [R, U])
+    moves = {None: FOUR, "eight": EIGHT, "motzkin": [R, U, D], "schroder": [R, U, D]}.get(structure, [R, U])
     restricted = structure not in (None, "eight")
 
     def neighbours(state):
         x, y, last, peaks = state
-        for dx, dy in moves:
+        # in motzkin, `last` holds a half-finished pair that must be completed
+        pending = last if structure == "motzkin" else None
+        for dx, dy in [pending] if pending else moves:
             a, b = x + dx, y + dy
             if not (0 <= a < n and 0 <= b < n) or grid[b][a] or (restricted and b > a):
                 continue
-            if structure == "narayana":
+            if structure == "motzkin":
+                half = (dx, dy) if pending is None and (dx, dy) != D else None
+                yield (a, b, half, 0)
+            elif structure == "narayana":
                 count = peaks + (last == R and (dx, dy) == U)
                 if count <= limit:
                     yield (a, b, (dx, dy), count)
             else:
                 yield (a, b, None, 0)
 
-    if structure in ("eight", "schroder"):
+    if structure == "eight" or structure in WITH_DIAGONALS:
         def h(s):
             return max(goal - s[0], goal - s[1])
     else:
@@ -160,7 +167,7 @@ def main():
                         t = perf_counter()
                         cost, work = solve(grid, algorithm, structure)
                         spent = perf_counter() - t
-                        truth, base_work, base_time = base["eight" if structure == "schroder" else None]
+                        truth, base_work, base_time = base["eight" if structure in WITH_DIAGONALS else None]
                         # without the true answer, accept only a cost equal to the lower bound
                         start, _, h = problem(grid, structure)
                         if cost != h(start):

@@ -26,8 +26,8 @@ def bfs_path(structure):
     return [], explored
 
 
-# None = normal (4 directions), "eight" = normal with diagonals (compare with schroder)
-for structure in (None, "catalan", "dyck", "narayana", "eight", "schroder"):
+# None = normal (4 directions), "eight" = normal with diagonals (compare with motzkin and schroder)
+for structure in (None, "catalan", "narayana", "eight", "motzkin", "schroder"):
     path, explored = bfs_path(structure)
     length = len(path) - 1 if path else "no path"
     print(f"\n{structure or 'normal'} | length: {length} | explored: {explored}")
