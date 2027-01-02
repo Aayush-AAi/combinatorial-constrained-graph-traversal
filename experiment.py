@@ -1,10 +1,10 @@
 """Every algorithm x every path structure. Every move costs 1, so BFS is valid.
 
-Structures (all stay on or below the diagonal, y <= x):
+Structures (on or below the diagonal, y <= x, except ballot):
   catalan  : right and up (Dyck paths)
   motzkin  : right-right, up-up, diagonal (the two halves of a pair are separate moves)
   schroder : right, up, diagonal
-  narayana : catalan with at most (n-1)//2 peaks (a right move then an up move)
+  ballot_w : right and up, at most w cells above the diagonal (y <= x + w)
 """
 from collections import deque
 from heapq import heappush, heappop
@@ -16,7 +16,8 @@ from maps import MAPS
 R, U, D = (1, 0), (0, 1), (1, 1)
 FOUR = [R, U, (-1, 0), (0, -1)]
 EIGHT = FOUR + [D, (1, -1), (-1, 1), (-1, -1)]
-STRUCTURES = ["catalan", "motzkin", "schroder", "narayana"]
+BALLOT = {"ballot_2": 2, "ballot_4": 4, "ballot_8": 8}  # name -> w
+STRUCTURES = ["catalan", "motzkin", "schroder", *BALLOT]
 WITH_DIAGONALS = ("motzkin", "schroder")  # compared with the 8-way search
 
 
@@ -24,27 +25,23 @@ def problem(grid, structure):
     """Return (start, neighbours, heuristic). structure None/'eight' = unrestricted."""
     n = len(grid)
     goal = n - 1
-    limit = goal // 2
+    slack = BALLOT.get(structure, 0)
     moves = {None: FOUR, "eight": EIGHT, "motzkin": [R, U, D], "schroder": [R, U, D]}.get(structure, [R, U])
     restricted = structure not in (None, "eight")
 
     def neighbours(state):
-        x, y, last, peaks = state
+        x, y, last = state
         # in motzkin, `last` holds a half-finished pair that must be completed
         pending = last if structure == "motzkin" else None
         for dx, dy in [pending] if pending else moves:
             a, b = x + dx, y + dy
-            if not (0 <= a < n and 0 <= b < n) or grid[b][a] or (restricted and b > a):
+            if not (0 <= a < n and 0 <= b < n) or grid[b][a] or (restricted and b > a + slack):
                 continue
             if structure == "motzkin":
                 half = (dx, dy) if pending is None and (dx, dy) != D else None
-                yield (a, b, half, 0)
-            elif structure == "narayana":
-                count = peaks + (last == R and (dx, dy) == U)
-                if count <= limit:
-                    yield (a, b, (dx, dy), count)
+                yield (a, b, half)
             else:
-                yield (a, b, None, 0)
+                yield (a, b, None)
 
     if structure == "eight" or structure in WITH_DIAGONALS:
         def h(s):
@@ -52,7 +49,7 @@ def problem(grid, structure):
     else:
         def h(s):
             return abs(goal - s[0]) + abs(goal - s[1])
-    return (0, 0, None, 0), neighbours, h
+    return (0, 0, None), neighbours, h
 
 
 def bfs(start, neighbours, h, goal):
@@ -174,11 +171,12 @@ def main():
                             work += base_work
                             spent += base_time
                         row = totals.setdefault((name, structure, algorithm), [0] * 6)
-                        for i, value in enumerate((cost == truth, 1, work, base_work, spent, base_time)):
+                        solvable = truth < inf  # a map with no path cannot be "kept"
+                        for i, value in enumerate((solvable and cost == truth, solvable, work, base_work, spent, base_time)):
                             row[i] += value
-    print("map,structure,algorithm,shortest_kept_pct,work_ratio_with_fallback,time_ratio_with_fallback")
+    print("map,structure,algorithm,solvable_maps,shortest_kept_pct,work_ratio_with_fallback,time_ratio_with_fallback")
     for (name, structure, algorithm), (kept, count, w, bw, t, bt) in totals.items():
-        print(name, structure, algorithm, round(100 * kept / count),
+        print(name, structure, algorithm, count, round(100 * kept / count),
               round(w / bw, 2), round(t / bt, 2), sep=",")
 
 

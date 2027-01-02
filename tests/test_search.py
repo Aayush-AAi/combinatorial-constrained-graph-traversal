@@ -1,8 +1,8 @@
-from math import isclose
+from math import comb, isclose
 
 import pytest
 
-from experiment import problem
+from experiment import BALLOT, problem
 from maps import MAPS
 from search import KINDS, astar, hybrid
 
@@ -57,3 +57,18 @@ def test_motzkin_rule_counts_motzkin_numbers():
         start, neighbours, _ = problem(MAPS["open"](n, 0), "motzkin")
         found.append(count(start, neighbours, n - 1))
     assert found == [1, 1, 2, 4, 9, 21, 51]
+
+
+@pytest.mark.parametrize("name", ["catalan", *BALLOT])
+def test_ballot_rule_counts_match_reflection_principle(name):
+    def count(state, neighbours, goal):
+        if state[:2] == (goal, goal):
+            return 1
+        return sum(count(t, neighbours, goal) for t in neighbours(state))
+
+    w = BALLOT.get(name, 0)
+    for n in range(1, 12):
+        start, neighbours, _ = problem(MAPS["open"](n, 0), name)
+        m = n - 1
+        expected = comb(2 * m, m) - (comb(2 * m, m + w + 1) if m + w + 1 <= 2 * m else 0)
+        assert count(start, neighbours, m) == expected

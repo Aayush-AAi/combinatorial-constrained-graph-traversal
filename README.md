@@ -23,26 +23,38 @@ python experiment.py > experiment_results.csv   # all 16 combinations
 
 - **Open maps:** no fallback. Both versions expand the same number of cells; the hybrid took about 30-60% less time, probably because it tries fewer moves per cell.
 - **10% walls:** Motzkin and Schroder both fell back on 90-100% of maps.
-- **25% walls and mazes:** fallback on 80-100% of maps, so the restricted search is mostly wasted work.
+- **25% walls and mazes:** fallback on every map, so the restricted search is mostly wasted work.
 
-## Second experiment: 4 algorithms x 4 structures
+## Second experiment: 4 algorithms x 6 structures
 
-BFS, Dijkstra, A* and Bellman-Ford with Catalan, Motzkin, Schroder and Narayana rules.
+BFS, Dijkstra, A* and Bellman-Ford with Catalan, Motzkin, Schroder and ballot (w = 2, 4, 8) rules.
 Every move costs 1, including diagonals, so these numbers are not comparable with the first experiment.
 Catalan means Dyck paths (right and up). Motzkin moves are two cells long, so each half counts as one move.
-Narayana allows at most (n-1)//2 peaks.
+Ballot paths are right/up paths on or below `y = x + w`; w = 0 gives Catalan.
 
-| Map | Shortest path kept (Catalan) | BFS time ratio with fallback |
-|---|---|---|
-| Open | 100% | about 0.3 |
-| 10% walls | 83% | 0.44 |
-| 25% walls | 60% | 0.89 |
-| Maze | 0% | 1.01 |
+Shortest paths kept, as a share of the maps that have any path:
+
+| Map | Catalan | Ballot w=2 | Ballot w=4 | Ballot w=8 | Schroder | Motzkin |
+|---|---|---|---|---|---|---|
+| Open | 100% | 100% | 100% | 100% | 100% | 100% |
+| 10% walls | 83% | 100% | 100% | 100% | 72% | 22% |
+| 25% walls | 33% | 61% | 75% | 86% | 34% | 7% |
+| Maze | 0% | 0% | 0% | 0% | 0% | 0% |
+
+BFS work with fallback, compared with normal BFS (below 1 is better):
+
+| Map | Catalan | Ballot w=2 | Ballot w=4 | Ballot w=8 |
+|---|---|---|---|---|
+| Open | 0.51 | 0.55 | 0.59 | 0.66 |
+| 10% walls | 0.60 | 0.52 | 0.56 | 0.63 |
+| 25% walls | 0.95 | 0.90 | 0.83 | 0.70 |
+| Maze | 1.01 | 1.01 | 1.01 | 1.02 |
 
 - The algorithm does not change which shortest paths are kept; the structure does.
-- Schroder kept fewer (72% and 37% with walls), and Motzkin fewest (22% and 10%). Narayana was much slower on all maps except mazes.
-- The brute-force check uses 5x5 maps and shares the movement rules with the algorithms,
-  so it checks the searching, not the rules themselves.
+- The best w grows with wall density: w = 2 at 10% walls, w = 8 at 25% (of the values tried).
+- A* gains little: it expands at least as many cells as normal A* on every map type.
+- The brute-force check uses 5x5 maps and shares the movement rules with the algorithms.
+  Path-count tests check the Motzkin, Catalan and ballot rules independently.
 
 ## Limitations
 
